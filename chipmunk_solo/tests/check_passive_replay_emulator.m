@@ -40,7 +40,16 @@ for r = 1:3
     assert(states.PlayStimulus(1) >= states.InterTrialInterval(1));
     assert(states.StopStimulus(1) >= states.PlayStimulus(1));
 end
+% Default minimum gap on the Bpod clock: previous PlayStimulus end to next onset.
+for r = 2:3
+    previous = AddTrialEvents(struct(), result.rawEvents{r-1});
+    next = AddTrialEvents(struct(), result.rawEvents{r});
+    gap = next.TrialStartTimestamp + next.RawEvents.Trial{1}.States.PlayStimulus(1) - ...
+        previous.TrialStartTimestamp - previous.RawEvents.Trial{1}.States.PlayStimulus(2);
+    assert(gap >= result.minTrainGap - .01, 'Replay trains %d and %d are %.3f s apart.', r-1, r, gap);
+end
 saveCase('completed');
+BpodSystem.ProtocolSettings.passiveReplayMinTrainGap = .2; % Keep the remaining cases inside the watchdog.
 
 % A real Bpod Stop callback during ITI and stimulus must abort without another trial.
 for phase = {'InterTrialInterval','PlayStimulus'}
