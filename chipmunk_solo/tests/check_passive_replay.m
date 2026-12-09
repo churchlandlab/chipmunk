@@ -111,7 +111,15 @@ runPassiveReplaySession(fs,[],ReplayTest.activeTrialEnd);
 first = ReplayTest.firstMatrix.States;
 assert(abs(ReplayTest.firstSentElapsed + first{1}.Timer + first{2}.Timer - 1) < .02);
 assert(first{2}.Timer < .9);
+% Later trains wait at least the minimum gap; gap 0 keeps the source ITI.
+assert(isequal(BpodSystem.Data.PassiveReplay.interTrialIntervals(2:3), [1 1]*(2-.15)));
+assert(ReplayTest.matrix.States{2}.Timer == 2-.15);
+BpodSystem.Data = data;
+BpodSystem.ProtocolSettings.passiveReplayMinTrainGap = 0;
+runPassiveReplaySession(fs,[]);
 assert(BpodSystem.Data.PassiveReplay.interTrialIntervals(2) == data.TrialDelays(2).interTrialInterval);
+assert(BpodSystem.Data.PassiveReplay.minTrainGap == 0);
+BpodSystem.ProtocolSettings.passiveReplayMinTrainGap = 2;
 ReplayTest.mode = 'complete';
 for fraction = [0 .5 1]
     BpodSystem.Data = data;

@@ -22,6 +22,8 @@ try
         validateattributes(s.passiveReplayNTrials, {'numeric'}, {'scalar', 'nonnegative', 'nonnan'});
     end
     order = validatestring(s.passiveReplayOrder, {'sequential', 'random'});
+    validateattributes(s.passiveReplayMinTrainGap, {'numeric'}, {'scalar', 'finite', 'nonnegative'});
+    replay.minTrainGap = s.passiveReplayMinTrainGap;
     replay.order = order;
     replay.fraction = s.passiveReplayFraction;
     sources = [];
@@ -84,6 +86,11 @@ try
         if r == 1
             % Sync plus the remaining wait targets onset 1 s after activeTrialEnd (the task checkpoint save).
             iti = max(0, 1 - toc(activeTrialEnd) - 0.1);
+        else
+            % Minimum gap from the previous train's PlayStimulus end (at or after its last
+            % flash) to this onset. StopStimulus (0.05 s) and Sync (0.1 s) in PassiveReplaySMA
+            % count toward it; host time between trials only lengthens it.
+            iti = max(iti, s.passiveReplayMinTrainGap - 0.15);
         end
         replay.interTrialIntervals(r) = iti;
         SendStateMatrix(PassiveReplaySMA(duration, iti));
