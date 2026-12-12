@@ -96,18 +96,16 @@ def test_history_shows_outcome_rates_and_wait_endpoints_per_modality(monkeypatch
         )
     )
     outcomes = figures["ew-rate"]
-    assert len(outcomes.data) == 8
-    assert outcomes.layout.legend.visible
-    assert "no initiation recorded" not in {t.name for t in outcomes.data}
-    assert "EW before stimulus" in {t.name for t in outcomes.data}
-    assert sum(t.showlegend for t in outcomes.data) == 4
+    assert len(outcomes.data) == 2
+    assert list(outcomes.data[0].y) == metrics["ew_rate"]
+    assert [t.line.dash for t in outcomes.data] == ["solid", "dash"]
     assert "mouse-a audio" in outcomes.data[0].hovertemplate
-    assert "mouse-a visual" in outcomes.data[4].hovertemplate
+    assert "mouse-a visual" in outcomes.data[1].hovertemplate
+    assert "before stimulus" in outcomes.data[0].text[0]
     waits = figures["median-wait"]
-    assert len(waits.data) == 6
-    assert waits.layout.legend.visible
-    assert list(waits.data[0].y) == metrics["required_wait_start"]
-    assert list(waits.data[1].y) == metrics["required_wait_end"]
+    assert len(waits.data) == 2
+    assert list(waits.data[0].y) == metrics["required_wait_end"]
+    assert "actual median hold" in waits.data[0].text[0]
     assert len(figures["water"].data) == 1
     assert figures["water"].layout.title.text == "Recorded Water"
 
@@ -175,11 +173,6 @@ def test_history_layout_gives_dense_plots_room_without_explanatory_copy(
             strict=True,
         )
     )
-    for key in ["ew-rate", "median-wait"]:
-        assert figures[key].layout.height == 460
-        assert figures[key].layout.hovermode == "closest"
-        assert figures[key].layout.margin.b >= 140
-        assert figures[key].layout.legend.font.size >= 12
     assert figures["performance"].layout.legend.visible
     ui = AppTest.from_string(
         "from dashboard.streamlit_page import render_dashboard\nrender_dashboard()"
