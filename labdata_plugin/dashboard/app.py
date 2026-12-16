@@ -162,6 +162,11 @@ def _layout(fig: go.Figure, **kw) -> None:
     fig.update_layout(**config)
 
 
+def _fmt(values: list[Any], spec: str) -> list[str]:
+    """Format hover values, showing missing ones as unknown."""
+    return ["unknown" if v is None or v != v else format(v, spec) for v in values]
+
+
 def _percentile(values: list[float], pct: float) -> float:
     """Compute a percentile with linear interpolation."""
     if not values:
@@ -243,7 +248,7 @@ def create_app() -> Dash:
             id=gid,
             className=graph_class,
             config={"displayModeBar": False},
-            style={"height": 460 if gid in {"ew-rate", "median-wait"} else 400}
+            style={"height": 400}
             if gid in MULTI_FIGURE_IDS
             else {"height": 420}
             if gid == "frac-correct"
@@ -2143,43 +2148,41 @@ def create_app() -> Dash:
                     (fig_tc, "n_with_choice", "%{y}"),
                 ):
                     add(fig, ms, ms[key], hover + date, label, dash)
-                for key, outcome, pattern in (
-                    ("ew_pre_rate", "EW before stimulus", "dash"),
-                    ("ew_stim_rate", "EW during stimulus", "solid"),
-                    ("no_choice_rate", "no choice", "dashdot"),
-                    ("completion_rate", "wait completed", "longdash"),
-                ):
-                    add(
-                        fig_ew,
-                        ms,
-                        ms[key],
-                        "%{y:.1%} of all trials" + date,
-                        label + " · " + outcome,
-                        pattern,
-                        legend=True,
+                ew_hover = [
+                    f"before stimulus: {pre}<br>during stimulus: {stim}"
+                    f"<br>no choice: {nc}<br>wait completed: {done}"
+                    for pre, stim, nc, done in zip(
+                        _fmt(ms["ew_pre_rate"], ".1%"),
+                        _fmt(ms["ew_stim_rate"], ".1%"),
+                        _fmt(ms["no_choice_rate"], ".1%"),
+                        _fmt(ms["completion_rate"], ".1%"),
                     )
-                    fig_ew.data[-1].update(
-                        name=outcome, legendgroup=outcome, showlegend=i == 0 and j == 0
+                ]
+                add(
+                    fig_ew,
+                    ms,
+                    ms["ew_rate"],
+                    "%{y:.1%} of all trials<br>%{text}" + date,
+                    label,
+                    dash,
+                    text=ew_hover,
+                )
+                wait_hover = [
+                    f"session start: {start}<br>actual median hold: {med}"
+                    for start, med in zip(
+                        _fmt(ms["required_wait_start"], ".3f"),
+                        _fmt(ms["median_wait"], ".3f"),
                     )
-                for key, wait_label, pattern in (
-                    ("required_wait_start", "required start", "dash"),
-                    ("required_wait_end", "required end", "solid"),
-                    ("median_wait", "actual completed median", "dot"),
-                ):
-                    add(
-                        fig_mwt,
-                        ms,
-                        ms[key],
-                        "%{y:.3f}s" + date,
-                        label + " · " + wait_label,
-                        pattern,
-                        legend=True,
-                    )
-                    fig_mwt.data[-1].update(
-                        name=wait_label,
-                        legendgroup=wait_label,
-                        showlegend=i == 0 and j == 0,
-                    )
+                ]
+                add(
+                    fig_mwt,
+                    ms,
+                    ms["required_wait_end"],
+                    "%{y:.3f}s at session end<br>%{text}" + date,
+                    label,
+                    dash,
+                    text=wait_hover,
+                )
 
             # Water and training time are per session: one trace per subject.
             ms = multisession_metrics(
@@ -2234,13 +2237,7 @@ def create_app() -> Dash:
 
         _layout(
             fig_ew,
-            title="Outcomes and Wait Completion",
-            legend={
-                "visible": True,
-                "orientation": "h",
-                "y": -0.35,
-                "font": {"size": 9},
-            },
+            title="Early Withdrawal Rate",
             xaxis_title="session datetime",
             yaxis_title="fraction of all trials",
             yaxis_range=[0, 1],
@@ -2272,13 +2269,7 @@ def create_app() -> Dash:
         )
         _layout(
             fig_mwt,
-            title="Required and Actual Wait",
-            legend={
-                "visible": True,
-                "orientation": "h",
-                "y": -0.35,
-                "font": {"size": 9},
-            },
+            title="Required Wait at Session End",
             xaxis_title="session datetime",
             yaxis_title="time (s)",
             xaxis=_ms,
@@ -2357,19 +2348,6 @@ def create_app() -> Dash:
             )
             figure.update_yaxes(tickfont_size=12, automargin=True)
         fig_wt.update_xaxes(title_text="Weighing date")
-        for figure in (fig_ew, fig_mwt):
-            figure.update_layout(
-                height=460,
-                margin_b=140,
-                hovermode="closest",
-                legend={
-                    "visible": True,
-                    "orientation": "h",
-                    "x": 0,
-                    "y": -0.35,
-                    "font": {"size": 12},
-                },
-            )
         fig_perf.update_layout(
             margin_b=110,
             legend={
